@@ -2,67 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Random Voice Chat</title>
 
-<style>
-body{
-    margin:0;
-    background:#111;
-    color:white;
-    font-family:Arial,sans-serif;
-}
-
-#status{
-    background:#222;
-    padding:15px;
-    text-align:center;
-    font-weight:bold;
-}
-
-#messages{
-    height:60vh;
-    overflow-y:auto;
-    padding:15px;
-}
-
-.message{
-    margin:8px 0;
-    padding:10px;
-    border-radius:8px;
-}
-
-.me{
-    background:#0d6efd;
-    text-align:right;
-}
-
-.stranger{
-    background:#333;
-}
-
-#controls{
-    display:flex;
-    flex-wrap:wrap;
-    gap:10px;
-    padding:10px;
-    background:#222;
-}
-
-input{
-    flex:1;
-    padding:10px;
-}
-
-button{
-    padding:10px 15px;
-    cursor:pointer;
-}
-
-audio{
-    display:none;
-}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 
 <body>
@@ -72,154 +15,18 @@ audio{
 <div id="messages"></div>
 
 <div id="controls">
-<input id="message" placeholder="Type a message...">
+<input id="message" type="text" placeholder="Type a message...">
 <button id="send">Send</button>
 <button id="next">Next</button>
 <button id="voice">🎤 Voice</button>
 <button id="mute">🔇 Mute</button>
 </div>
 
-<audio id="remoteAudio"function createPeer() {
+<audio id="remoteAudio" autoplay></audio>
 
-    peer = new RTCPeerConnection(rtcConfig);
+<script src="/socket.io/socket.io.js"></script>
+<script src="app.js"></script>
 
-    peer.onicecandidate = (event) => {
-        if (event.candidate) {
-            socket.emit("ice-candidate", event.candidate);
-        }
-    };
+</body>
+</html>
 
-    peer.ontrack = (event) => {
-        document.getElementById("remoteAudio").srcObject = event.streams[0];
-    };
-
-    if (localStream) {
-        localStream.getTracks().forEach(track => {
-            peer.addTrack(track, localStream);
-        });
-    }
-}
-
-async function startVoice() {
-
-    if (!localStream) {
-
-        localStream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-            video: false
-        });
-
-    }
-
-    createPeer();
-
-    const offer = await peer.createOffer();
-
-    await peer.setLocalDescription(offer);
-
-    socket.emit("offer", offer);
-}
-
-document.getElementById("voice").onclick = startVoice;
-
-document.getElementById("mute").onclick = () => {
-
-    if (!localStream) return;
-
-    localStream.getAudioTracks().forEach(track => {
-        track.enabled = !track.enabled;
-    });
-
-};
-
-socket.on("offer", async (offer) => {
-
-    if (!localStream) {
-
-        localStream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-            video: false
-        });
-
-    }
-
-    createPeer();
-
-    await peer.setRemoteDescription(offer);
-
-    const answer = await peer.createAnswer();
-
-    await peer.setLocalDescription(answer);
-
-    socket.emit("answer", answer);
-
-});
-
-socket.on("answer", async (answer) => {
-
-    if (peer) {
-        await peer.setRemotesocket.on("waiting", () => {
-    status.innerText = "Waiting for stranger...";
-    messages.innerHTML = "";
-});
-
-socket.on("matched", () => {
-    status.innerText = "Connected!";
-    messages.innerHTML = "";
-});
-
-socket.on("message", (msg) => {
-    addMessage(msg, "stranger");
-});
-
-socket.on("stranger_left", () => {
-
-    status.innerText = "Stranger left. Waiting...";
-
-    if (peer) {
-        peer.close();
-        peer = null;
-    }
-
-    document.getElementById("remoteAudio").srcObject = null;
-
-    messages.innerHTML = "";
-
-});
-
-document.getElementById("send").onclick = () => {
-
-    if (input.value.trim() === "") return;
-
-    socket.emit("message", input.value);
-
-    addMessage(input.value, "me");
-
-    input.value = "";
-
-};
-
-input.addEventListener("keypress", (e) => {
-
-    if (e.key === "Enter") {
-        document.getElementById("send").click();
-    }
-
-});
-
-document.getElementById("next").onclick = () => {
-
-    if (peer) {
-        peer.close();
-        peer = null;
-    }
-
-    document.getElementById("remoteAudio").srcObject = null;
-
-    messages.innerHTML = "";
-
-    socket.emit("next");
-
-};
-
-window
