@@ -60,11 +60,50 @@ button{
 audio{
     display:none;
 }
-video{
-    width:100%;
-    max-width:400px;
-    display:block;
-    margin:10px auto;
+body{
+    margin:0;
+    background:#111;
+    overflow:hidden;
+}
+
+#remoteVideo{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100vw;
+    height:100vh;
+    object-fit:cover;
     background:#000;
-    border-radius:10px;
+    z-index:1;
+}
+
+#localVideo{
+    position:fixed;
+    width:120px;
+    height:180px;
+    right:15px;
+    top:15px;
+    object-fit:cover;
+    border-radius:12px;
+    border:2px solid #fff;
+    background:#000;
+    z-index:10;
+}
+
+#status{
+    position:fixed;
+    top:0;
+    left:0;
+    right:0;
+    z-index:20;
+    background:rgba(0,0,0,.6);
+}
+
+#controls{
+    position:fixed;
+    bottom:0;
+    left:0;
+    right:0;
+    z-index:20;
+    background:rgba(0,0,0,.6);
 }
