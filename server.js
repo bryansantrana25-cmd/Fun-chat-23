@@ -4,22 +4,40 @@ const { Server } = require("socket.io");
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+
+const io = new Server(server, {
+  cors: {
+    origin: "*"
+  }
+});
 
 app.use(express.static("public"));
 
 let waitingUser = null;
 
+function pairUsers(a, b) {
+  a.partner = b;
+  b.partner = a;
+
+  a.emit("matched");
+  b.emit("matched");
+}
+
+function unpair(socket) {
+  if (!socket.partner) return;
+
+  socket.partner.emit("stranger_left");
+  socket.partner.partner = null;
+  socket.partner = null;
+}
+
 io.on("connection", (socket) => {
-  console.log("User connected:", socket.id);
+  console.log("Connected:", socket.id);
 
-  if (waitingUser) {
-    socket.partner = waitingUser;
-    waitingUser.partner = socket;
+  socket.partner = null;
 
-    socket.emit("matched");
-    waitingUser.emit("matched");
-
+  if (waitingUser && waitingUser.connected) {
+    pairUsers(socket, waitingUser);
     waitingUser = null;
   } else {
     waitingUser = socket;
@@ -32,46 +50,53 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("next", () => {
+  // ---------- WebRTC Signaling ----------
+
+  socket.on("offer", (offer) => {
     if (socket.partner) {
-      socket.partner.emit("stranger_left");
-      socket.partner.partner = null;
-      socket.partner = null;
+      socket.partner.emit("offer", offer);
     }
+  });
+
+  socket.on("answer", (answer) => {
+    if (socket.partner) {
+      socket.partner.emit("answer", answer);
+    }
+  });
+
+  socket.on("ice-candidate", (candidate) => {
+    if (socket.partner) {
+      socket.partner.emit("ice-candidate", candidate);
+    }
+  });
+
+  socket.on("next", () => {
+    unpair(socket);
 
     if (waitingUser === socket) {
       waitingUser = null;
     }
 
-    if (waitingUser) {
-      socket.partner = waitingUser;
-      waitingUser.partner = socket;
-
-      socket.emit("matched");
-      waitingUser.emit("matched");
-
+    if (waitingUser && waitingUser.connected) {
+      pairUsers(socket, waitingUser);
       waitingUser = null;
     } else {
       waitingUser = socket;
       socket.emit("waiting");
     }
-  });
-
-  socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.id);
+  });  socket.on("disconnect", () => {
+    console.log("Disconnected:", socket.id);
 
     if (waitingUser === socket) {
       waitingUser = null;
     }
 
-    if (socket.partner) {
-      socket.partner.emit("stranger_left");
-      socket.partner.partner = null;
-    }
+    unpair(socket);
   });
 });
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
+
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server running on http://0.0.0.0:${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
