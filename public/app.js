@@ -72,7 +72,7 @@ async function startVoice() {
     if (!localStream) {
         localStream = await navigator.mediaDevices.getUserMedia({
             audio: true,
-            video: false
+            video: true,
         });
     }
 
@@ -97,7 +97,7 @@ socket.on("offer", async (offer) => {
     if (!localStream) {
         localStream = await navigator.mediaDevices.getUserMedia({
             audio: true,
-            video: false
+            video: true,
         });
     }
 
