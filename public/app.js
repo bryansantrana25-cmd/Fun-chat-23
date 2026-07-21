@@ -4,6 +4,9 @@ const status = document.getElementById("status");
 const messages = document.getElementById("messages");
 const input = document.getElementById("message");
 
+const localVideo = document.getElementById("localVideo");
+const remoteVideo = document.getElementById("remoteVideo");
+
 let peer = null;
 let localStream = null;
 
@@ -34,21 +37,7 @@ socket.on("matched", () => {
 
 socket.on("message", (msg) => {
     addMessage(msg, "stranger");
-});
-
-document.getElementById("send").onclick = () => {
-    if (!input.value.trim()) return;
-
-    socket.emit("message", input.value);
-    addMessage(input.value, "me");
-    input.value = "";
-};
-
-document.getElementById("next").onclick = () => {
-    messages.innerHTML = "";
-    socket.emit("next");
-};
-function createPeer() {
+});function createPeer() {
     peer = new RTCPeerConnection(rtcConfig);
 
     peer.onicecandidate = (event) => {
@@ -58,7 +47,7 @@ function createPeer() {
     };
 
     peer.ontrack = (event) => {
-        document.getElementById("remoteAudio").srcObject = event.streams[0];
+        remoteVideo.srcObject = event.streams[0];
     };
 
     if (localStream) {
@@ -72,8 +61,10 @@ async function startVoice() {
     if (!localStream) {
         localStream = await navigator.mediaDevices.getUserMedia({
             audio: true,
-            video: true,
+            video: true
         });
+
+        localVideo.srcObject = localStream;
     }
 
     createPeer();
@@ -97,15 +88,20 @@ socket.on("offer", async (offer) => {
     if (!localStream) {
         localStream = await navigator.mediaDevices.getUserMedia({
             audio: true,
-            video: true,
+            video: true
         });
+
+        localVideo.srcObject = localStream;
     }
 
     createPeer();
 
-    await peer.setRemoteDescription(new RTCSessionDescription(offer));
+    await peer.setRemoteDescription(
+        new RTCSessionDescription(offer)
+    );
 
     const answer = await peer.createAnswer();
+
     await peer.setLocalDescription(answer);
 
     socket.emit("answer", answer);
@@ -114,19 +110,22 @@ socket.on("offer", async (offer) => {
 socket.on("answer", async (answer) => {
     if (!peer) return;
 
-    await peer.setRemoteDescription(new RTCSessionDescription(answer));
+    await peer.setRemoteDescription(
+        new RTCSessionDescription(answer)
+    );
 });
 
 socket.on("ice-candidate", async (candidate) => {
     if (!peer) return;
 
     try {
-        await peer.addIceCandidate(new RTCIceCandidate(candidate));
+        await peer.addIceCandidate(
+            new RTCIceCandidate(candidate)
+        );
     } catch (err) {
         console.error(err);
     }
 });
-
 socket.on("stranger_left", () => {
     status.innerText = "Stranger left. Waiting...";
 
@@ -135,12 +134,32 @@ socket.on("stranger_left", () => {
         peer = null;
     }
 
-    document.getElementById("remoteAudio").srcObject = null;
+    remoteVideo.srcObject = null;
     messages.innerHTML = "";
 });
+
+document.getElementById("send").onclick = () => {
+    if (!input.value.trim()) return;
+
+    socket.emit("message", input.value);
+    addMessage(input.value, "me");
+    input.value = "";
+};
 
 input.addEventListener("keypress", (e) => {
     if (e.key === "Enter") {
         document.getElementById("send").click();
     }
 });
+
+document.getElementById("next").onclick = () => {
+    if (peer) {
+        peer.close();
+        peer = null;
+    }
+
+    remoteVideo.srcObject = null;
+    messages.innerHTML = "";
+
+    socket.emit("next");
+};
